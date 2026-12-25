@@ -1,5 +1,6 @@
 #include <mod/amlmod.h>
 #include <mod/logger.h>
+#include <mod/menu/menu.h>
 #include <plugin-sdk/game_sa/Events.h>
 #include <plugin-sdk/game_sa/entity/PlayerPed.h>
 #include <plugin-sdk/renderware/RpAtomic.h>
@@ -9,7 +10,7 @@
 
 #include <vector>
 
-MYMOD(xavion.warnanpc, WarnaNPC, 1.0, 0xavion)
+MYMOD(xavion.warnanpc, WarnaNPC, 1.1, 0xavion)
 
 namespace {
 struct SavedColor { RpMaterial *material; RwRGBA color; };
@@ -17,6 +18,7 @@ struct SavedFlags { RpGeometry *geometry; RwUInt32 flags; };
 
 std::vector<SavedColor> g_colors;
 std::vector<SavedFlags> g_flags;
+bool g_enabled = true;
 
 RpMaterial *TintMaterial(RpMaterial *material, void *data) {
     g_colors.push_back({material, material->color});
@@ -37,7 +39,7 @@ RpAtomic *TintAtomic(RpAtomic *atomic, void *data) {
 }
 
 void BeforePedRender(CPed *ped) {
-    if (!ped || !ped->m_pRwClump || ped == FindPlayerPed(-1))
+    if (!g_enabled || !ped || !ped->m_pRwClump || ped == FindPlayerPed(-1))
         return;
 
     bool alive = ped->m_fHealth > 0.0f;
@@ -63,5 +65,9 @@ ON_MOD_LOAD() {
     logger->SetTag("WarnaNPC");
     Events::pedRenderEvent.before += BeforePedRender;
     Events::pedRenderEvent.after += AfterPedRender;
+
+    Menu::Init();
+    Menu::AddOption(Menu::Tab::Display, "Warna NPC", {"Off", "On"}, 1,
+                    [](int, int value, void *) { g_enabled = value == 1; });
     logger->Info("WarnaNPC aktif");
 }
