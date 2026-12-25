@@ -13,7 +13,7 @@
 #include <algorithm>
 #include <vector>
 
-MYMOD(xavion.warnanpc, WarnaNPC, 1.4, 0xavion)
+MYMOD(xavion.warnanpc, WarnaNPC, 1.5, 0xavion)
 
 namespace {
 
@@ -44,14 +44,14 @@ std::vector<int> g_guards;
 
 
 // ==============================
-// WARNA NPC
+// WARNA NPC (LEBIH TERANG)
 // ==============================
 
 RpMaterial *TintMaterial(RpMaterial *material, void *data) {
     g_colors.push_back({material, material->color});
 
     RwRGBA color = *static_cast<RwRGBA *>(data);
-    color.alpha = material->color.alpha;
+    color.alpha = material->color.alpha;   // kekalkan alpha asal
     material->color = color;
 
     return material;
@@ -86,9 +86,25 @@ void BeforePedRender(CPed *ped) {
 
     RwRGBA tint;
 
-    tint.red = (dead || hurt) ? 255 : 0;
-    tint.green = dead ? 0 : 255;
-    tint.blue = 0;
+    if (dead) {
+        // MERAH LEBIH TERANG
+        tint.red   = 255;
+        tint.green = 25;
+        tint.blue  = 25;
+    }
+    else if (hurt) {
+        // KUNING / OREN LEBIH TERANG
+        tint.red   = 255;
+        tint.green = 200;
+        tint.blue  = 0;
+    }
+    else {
+        // HIJAU LEBIH TERANG
+        tint.red   = 30;
+        tint.green = 255;
+        tint.blue  = 60;
+    }
+
     tint.alpha = 255;
 
     RpClumpForAllAtomics(
@@ -246,7 +262,7 @@ ON_MOD_LOAD() {
     logger->SetTag("WarnaNPC");
 
     Events::pedRenderEvent.before += BeforePedRender;
-    Events::pedRenderEvent.after += AfterPedRender;
+    Events::pedRenderEvent.after  += AfterPedRender;
 
     Events::gameProcessEvent += ProcessGuards;
 
@@ -285,5 +301,5 @@ ON_MOD_LOAD() {
         }
     );
 
-    logger->Info("WarnaNPC aktif");
+    logger->Info("WarnaNPC aktif - Hijau & Merah lebih terang");
 }
