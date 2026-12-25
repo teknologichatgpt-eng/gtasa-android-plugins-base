@@ -13,7 +13,7 @@
 #include <algorithm>
 #include <vector>
 
-MYMOD(xavion.warnanpc, WarnaNPC, 1.5, 0xavion)
+MYMOD(xavion.warnanpc, WarnaNPC, 1.6, 0xavion)
 
 namespace {
 
@@ -44,14 +44,14 @@ std::vector<int> g_guards;
 
 
 // ==============================
-// WARNA NPC (LEBIH TERANG)
+// WARNA NPC (SANGAT TERANG)
 // ==============================
 
 RpMaterial *TintMaterial(RpMaterial *material, void *data) {
     g_colors.push_back({material, material->color});
 
     RwRGBA color = *static_cast<RwRGBA *>(data);
-    color.alpha = material->color.alpha;   // kekalkan alpha asal
+    color.alpha = material->color.alpha;
     material->color = color;
 
     return material;
@@ -87,22 +87,22 @@ void BeforePedRender(CPed *ped) {
     RwRGBA tint;
 
     if (dead) {
-        // MERAH LEBIH TERANG
+        // MERAH SANGAT TERANG (pure red)
         tint.red   = 255;
-        tint.green = 25;
-        tint.blue  = 25;
+        tint.green = 0;
+        tint.blue  = 0;
     }
     else if (hurt) {
-        // KUNING / OREN LEBIH TERANG
+        // KUNING SANGAT TERANG (pure yellow)
         tint.red   = 255;
-        tint.green = 200;
+        tint.green = 255;
         tint.blue  = 0;
     }
     else {
-        // HIJAU LEBIH TERANG
-        tint.red   = 30;
+        // HIJAU SANGAT TERANG (pure neon green)
+        tint.red   = 0;
         tint.green = 255;
-        tint.blue  = 60;
+        tint.blue  = 0;
     }
 
     tint.alpha = 255;
@@ -145,19 +145,16 @@ void UpdatePlayerVisibility() {
 
     if (g_invisible) {
 
-        // Simpan keadaan asal CJ
         if (g_visibilityPed != player) {
             g_visibilityPed = player;
             g_originalVisibility = player->bIsVisible;
             g_visibilitySaved = true;
         }
 
-        // Sembunyikan CJ
         player->bIsVisible = false;
 
     } else if (g_visibilitySaved) {
 
-        // Pulihkan keadaan asal CJ
         if (g_visibilityPed == player) {
             player->bIsVisible = g_originalVisibility;
         }
@@ -174,7 +171,6 @@ void UpdatePlayerVisibility() {
 
 void ProcessGuards() {
 
-    // Kemas kini keadaan CJ Invisible
     UpdatePlayerVisibility();
 
     int request = g_request;
@@ -188,7 +184,6 @@ void ProcessGuards() {
     if (!player)
         return;
 
-    // Bubar pengawal
     if (request == 2) {
         player->DisbandPlayerGroup();
         g_guards.clear();
@@ -268,7 +263,6 @@ ON_MOD_LOAD() {
 
     Menu::Init();
 
-    // Menu warna NPC
     Menu::AddOption(
         Menu::Tab::Display,
         "Warna NPC",
@@ -279,7 +273,6 @@ ON_MOD_LOAD() {
         }
     );
 
-    // Menu pengawal
     Menu::AddOption(
         Menu::Tab::Display,
         "Pengawal",
@@ -290,7 +283,6 @@ ON_MOD_LOAD() {
         }
     );
 
-    // Menu CJ Invisible
     Menu::AddOption(
         Menu::Tab::Display,
         "CJ Invisible",
@@ -301,5 +293,5 @@ ON_MOD_LOAD() {
         }
     );
 
-    logger->Info("WarnaNPC aktif - Hijau & Merah lebih terang");
+    logger->Info("WarnaNPC aktif - Hijau & Merah SANGAT TERANG");
 }
