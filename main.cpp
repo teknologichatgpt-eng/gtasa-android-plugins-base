@@ -2,6 +2,7 @@
 #include <mod/logger.h>
 #include <mod/menu/menu.h>
 #include <plugin-sdk/game_sa/Events.h>
+#include <plugin-sdk/game_sa/ai/PedGroups.h>
 #include <plugin-sdk/game_sa/entity/PlayerPed.h>
 #include <plugin-sdk/game_sa/utils/PoolUtils.h>
 #include <plugin-sdk/renderware/RpAtomic.h>
@@ -12,7 +13,7 @@
 #include <algorithm>
 #include <vector>
 
-MYMOD(xavion.warnanpc, WarnaNPC, 1.3, 0xavion)
+MYMOD(xavion.warnanpc, WarnaNPC, 1.4, 0xavion)
 
 namespace {
 struct SavedColor { RpMaterial *material; RwRGBA color; };
@@ -22,7 +23,7 @@ std::vector<SavedColor> g_colors;
 std::vector<SavedFlags> g_flags;
 bool g_enabled = true;
 int g_request = 0;          // 1 = tambah, 2 = bubar
-std::vector<int> g_guards;  // pengawal yang sudah dipanggil
+std::vector<int> g_guards;
 
 RpMaterial *TintMaterial(RpMaterial *material, void *data) {
     g_colors.push_back({material, material->color});
@@ -82,14 +83,18 @@ void ProcessGuards() {
         return;
     }
 
+    CPedGroup *group = CPedGroups::GetPedsGroup(player);
+    if (!group)
+        return;
+
     CPed *nearest = nullptr;
     int nearestRef = -1;
-    float best = 15.0f * 15.0f; // dalam jarak 15 meter
+    float best = 15.0f * 15.0f;
 
     PoolUtils::ForEachPed([&](CPed *ped) {
         if (ped == player || ped->m_fHealth <= 0.0f || ped->bInVehicle)
             return;
-        if (ped->m_nPedType == 6 || ped->m_nCreatedBy == 2) // polis / watak misi
+        if (ped->m_nCreatedBy == 2) // watak misi
             return;
 
         int ref;
@@ -107,7 +112,8 @@ void ProcessGuards() {
     });
 
     if (nearest) {
-        player->MakeThisPedJoinOurGroup(nearest);
+        group->m_membership.AddFollower(nearest);
+        group->m_intelligence.Process();
         player->ForceGroupToAlwaysFollow(true);
         g_guards.push_back(nearestRef);
     }
