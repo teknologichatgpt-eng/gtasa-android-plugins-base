@@ -10,7 +10,7 @@
 
 #include <vector>
 
-MYMOD(xavion.warnanpc, WarnaNPC, 1.1, 0xavion)
+MYMOD(xavion.warnanpc, WarnaNPC, 1.2, 0xavion)
 
 namespace {
 struct SavedColor { RpMaterial *material; RwRGBA color; };
@@ -42,10 +42,12 @@ void BeforePedRender(CPed *ped) {
     if (!g_enabled || !ped || !ped->m_pRwClump || ped == FindPlayerPed(-1))
         return;
 
-    bool alive = ped->m_fHealth > 0.0f;
+    bool dead = ped->m_fHealth <= 0.0f;
+    bool hurt = !dead && ped->m_fHealth < ped->m_fMaxHealth;
+
     RwRGBA tint;
-    tint.red = alive ? 0 : 255;
-    tint.green = alive ? 255 : 0;
+    tint.red = (dead || hurt) ? 255 : 0;   // merah / kuning
+    tint.green = dead ? 0 : 255;           // hijau / kuning
     tint.blue = 0;
     tint.alpha = 255;
     RpClumpForAllAtomics(ped->m_pRwClump, TintAtomic, &tint);
