@@ -13,174 +13,72 @@
 #include <algorithm>
 #include <vector>
 
-MYMOD(xavion.warnanpc, WarnaNPC, 1.6, 0xavion)
+MYMOD(xavion.warnanpc, WarnaNPC, 1.5, 0xavion)
 
 namespace {
-
-struct SavedColor {
-    RpMaterial *material;
-    RwRGBA color;
-};
-
-struct SavedFlags {
-    RpGeometry *geometry;
-    RwUInt32 flags;
-};
+struct SavedColor { RpMaterial *material; RwRGBA color; RwTexture *texture; float ambient; };
+struct SavedFlags { RpGeometry *geometry; RwUInt32 flags; };
 
 std::vector<SavedColor> g_colors;
 std::vector<SavedFlags> g_flags;
-
 bool g_enabled = true;
-
-// CJ Invisible
-bool g_invisible = false;
-bool g_visibilitySaved = false;
-bool g_originalVisibility = true;
-CPed *g_visibilityPed = nullptr;
-
-// Pengawal
-int g_request = 0;
+int g_request = 0;          // 1 = tambah, 2 = bubar
 std::vector<int> g_guards;
 
-
-// ==============================
-// WARNA NPC (SANGAT TERANG)
-// ==============================
-
 RpMaterial *TintMaterial(RpMaterial *material, void *data) {
-    g_colors.push_back({material, material->color});
-
+    g_colors.push_back({material, material->color, material->texture, material->surfaceProps.ambient});
     RwRGBA color = *static_cast<RwRGBA *>(data);
     color.alpha = material->color.alpha;
     material->color = color;
-
+    material->texture = nullptr;
+    material->surfaceProps.ambient = 3.0f;
     return material;
 }
 
 RpAtomic *TintAtomic(RpAtomic *atomic, void *data) {
     RpGeometry *geometry = atomic->geometry;
-
     if (geometry) {
         g_flags.push_back({geometry, geometry->flags});
-
         geometry->flags |= rpGEOMETRYMODULATEMATERIALCOLOR;
-
-        RpGeometryForAllMaterials(
-            geometry,
-            TintMaterial,
-            data
-        );
+        RpGeometryForAllMaterials(geometry, TintMaterial, data);
     }
-
     return atomic;
 }
 
 void BeforePedRender(CPed *ped) {
-    if (!g_enabled || !ped ||
-        !ped->m_pRwClump ||
-        ped == FindPlayerPed(-1))
+    if (!g_enabled || !ped || !ped->m_pRwClump || ped == FindPlayerPed(-1))
         return;
 
     bool dead = ped->m_fHealth <= 0.0f;
     bool hurt = !dead && ped->m_fHealth < ped->m_fMaxHealth;
 
     RwRGBA tint;
-
-    if (dead) {
-        // MERAH SANGAT TERANG (pure red)
-        tint.red   = 255;
-        tint.green = 0;
-        tint.blue  = 0;
-    }
-    else if (hurt) {
-        // KUNING SANGAT TERANG (pure yellow)
-        tint.red   = 255;
-        tint.green = 255;
-        tint.blue  = 0;
-    }
-    else {
-        // HIJAU SANGAT TERANG (pure neon green)
-        tint.red   = 0;
-        tint.green = 255;
-        tint.blue  = 0;
-    }
-
+    tint.red = (dead || hurt) ? 255 : 0;
+    tint.green = dead ? 0 : 255;
+    tint.blue = 0;
     tint.alpha = 255;
-
-    RpClumpForAllAtomics(
-        ped->m_pRwClump,
-        TintAtomic,
-        &tint
-    );
+    RpClumpForAllAtomics(ped->m_pRwClump, TintAtomic, &tint);
 }
 
 void AfterPedRender(CPed *) {
-    for (auto it = g_colors.rbegin();
-         it != g_colors.rend(); ++it) {
+    for (auto it = g_colors.rbegin(); it != g_colors.rend(); ++it) {
         it->material->color = it->color;
+        it->material->texture = it->texture;
+        it->material->surfaceProps.ambient = it->ambient;
     }
-
-    for (auto it = g_flags.rbegin();
-         it != g_flags.rend(); ++it) {
+    for (auto it = g_flags.rbegin(); it != g_flags.rend(); ++it)
         it->geometry->flags = it->flags;
-    }
-
     g_colors.clear();
     g_flags.clear();
 }
 
-
-// ==============================
-// CJ INVISIBLE
-// ==============================
-
-void UpdatePlayerVisibility() {
-    CPlayerPed *player = FindPlayerPed(-1);
-
-    if (!player) {
-        g_visibilityPed = nullptr;
-        g_visibilitySaved = false;
-        return;
-    }
-
-    if (g_invisible) {
-
-        if (g_visibilityPed != player) {
-            g_visibilityPed = player;
-            g_originalVisibility = player->bIsVisible;
-            g_visibilitySaved = true;
-        }
-
-        player->bIsVisible = false;
-
-    } else if (g_visibilitySaved) {
-
-        if (g_visibilityPed == player) {
-            player->bIsVisible = g_originalVisibility;
-        }
-
-        g_visibilitySaved = false;
-        g_visibilityPed = nullptr;
-    }
-}
-
-
-// ==============================
-// SISTEM PENGAWAL
-// ==============================
-
 void ProcessGuards() {
-
-    UpdatePlayerVisibility();
-
     int request = g_request;
     g_request = 0;
-
     if (request == 0)
         return;
 
     CPlayerPed *player = FindPlayerPed(-1);
-
     if (!player)
         return;
 
@@ -191,43 +89,26 @@ void ProcessGuards() {
     }
 
     CPedGroup *group = CPedGroups::GetPedsGroup(player);
-
     if (!group)
         return;
 
     CPed *nearest = nullptr;
     int nearestRef = -1;
-
     float best = 15.0f * 15.0f;
 
     PoolUtils::ForEachPed([&](CPed *ped) {
-
-        if (ped == player ||
-            ped->m_fHealth <= 0.0f ||
-            ped->bInVehicle)
+        if (ped == player || ped->m_fHealth <= 0.0f || ped->bInVehicle)
             return;
-
-        if (ped->m_nCreatedBy == 2)
+        if (ped->m_nCreatedBy == 2) // watak misi
             return;
 
         int ref;
-
-        if (!PoolUtils::GetRef(
-            CPools::ms_pPedPool,
-            ped,
-            ref
-        ))
+        if (!PoolUtils::GetRef(CPools::ms_pPedPool, ped, ref))
             return;
-
-        if (std::find(
-            g_guards.begin(),
-            g_guards.end(),
-            ref
-        ) != g_guards.end())
+        if (std::find(g_guards.begin(), g_guards.end(), ref) != g_guards.end())
             return;
 
         float distance = player->GetDistanceSqrTo(ped);
-
         if (distance < best) {
             best = distance;
             nearest = ped;
@@ -238,60 +119,22 @@ void ProcessGuards() {
     if (nearest) {
         group->m_membership.AddFollower(nearest);
         group->m_intelligence.Process();
-
         player->ForceGroupToAlwaysFollow(true);
-
         g_guards.push_back(nearestRef);
     }
 }
-
 } // namespace
 
-
-// ==============================
-// MOD DIMULAKAN
-// ==============================
-
 ON_MOD_LOAD() {
-
     logger->SetTag("WarnaNPC");
-
     Events::pedRenderEvent.before += BeforePedRender;
-    Events::pedRenderEvent.after  += AfterPedRender;
-
+    Events::pedRenderEvent.after += AfterPedRender;
     Events::gameProcessEvent += ProcessGuards;
 
     Menu::Init();
-
-    Menu::AddOption(
-        Menu::Tab::Display,
-        "Warna NPC",
-        {"Off", "On"},
-        1,
-        [](int, int value, void *) {
-            g_enabled = value == 1;
-        }
-    );
-
-    Menu::AddOption(
-        Menu::Tab::Display,
-        "Pengawal",
-        {"Tiada", "Tambah 1", "Bubar"},
-        0,
-        [](int, int value, void *) {
-            g_request = value;
-        }
-    );
-
-    Menu::AddOption(
-        Menu::Tab::Display,
-        "CJ Invisible",
-        {"Off", "On"},
-        0,
-        [](int, int value, void *) {
-            g_invisible = value == 1;
-        }
-    );
-
-    logger->Info("WarnaNPC aktif - Hijau & Merah SANGAT TERANG");
+    Menu::AddOption(Menu::Tab::Display, "Warna NPC", {"Off", "On"}, 1,
+                    [](int, int value, void *) { g_enabled = value == 1; });
+    Menu::AddOption(Menu::Tab::Display, "Pengawal", {"Tiada", "Tambah 1", "Bubar"}, 0,
+                    [](int, int value, void *) { g_request = value; });
+    logger->Info("WarnaNPC aktif");
 }
